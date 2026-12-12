@@ -585,6 +585,10 @@
   const packTearTrack = document.getElementById('packTearTrack');
   const tearHandle = document.getElementById('tearHandle');
   const tearSeamGlow = document.getElementById('tearSeamGlow');
+  const foilBody = document.getElementById('foilBody');
+  const foilSideEdge = document.getElementById('foilSideEdge');
+  const sideCardSlivers = document.getElementById('sideCardSlivers');
+  const sideTierHint = document.getElementById('sideTierHint');
   const cardStackArea = document.getElementById('cardStackArea');
   const cardStackPile = document.getElementById('cardStackPile');
   const dealtCardsArea = document.getElementById('dealtCardsArea');
@@ -600,7 +604,20 @@
     tearSeamGlow.style.width = '0%';
     foilTopCap.classList.remove('torn-off');
     foilTopCap.style.transform = '';
-    sealedPackCard.classList.remove('ripping');
+    sealedPackCard.classList.remove('ripping', 'peeking-side');
+  }
+
+  function setupPackSideEdge() {
+    const pulls = activeSession.pulls;
+    const highestOrder = Math.max(...pulls.map(p => RARITIES[p.card.rarity].order));
+    let sideTier = 'Normal';
+    if (highestOrder >= 7) sideTier = 'Mythical';
+    else if (highestOrder === 6) sideTier = 'Limited';
+    else if (highestOrder === 5) sideTier = 'Legendary';
+
+    foilSideEdge.className = `foil-side-edge ${sideTier !== 'Normal' ? 'tier-' + sideTier : ''}`;
+    sideTierHint.textContent = sideTier.toUpperCase();
+    sideCardSlivers.innerHTML = pulls.map(p => `<span class="card-sliver s-${esc(p.card.rarity)}"></span>`).join('');
   }
 
   function enterPackStage() {
@@ -610,9 +627,10 @@
     packStageView.classList.remove('hidden');
 
     document.getElementById('stagePackName').textContent = pack.name;
-    document.getElementById('stagePackInfo').textContent = '✂️ 절취선을 오른쪽 끝까지 드래그해서 카드 봉지를 뜯으세요!';
+    document.getElementById('stagePackInfo').textContent = '🔍 좌클릭 꾹 눌러 옆면 확인 · ✂️ 절취선 드래그로 뜯기!';
 
     resetTearUI();
+    setupPackSideEdge();
     sealedPackArea.classList.remove('hidden');
     cardStackArea.classList.add('hidden');
     cardStackPile.innerHTML = '';
@@ -627,6 +645,19 @@
     const thumbs = getPreviewThumbs();
     document.getElementById('foilPreviewThumbs').innerHTML = thumbs.map(t => `<img src="${esc(t.image)}" alt="" />`).join('');
   }
+
+  // Left-click hold on pack body to peek 3D side edge
+  foilBody.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !activeSession || activeSession.ripped) return;
+    sealedPackCard.classList.add('peeking-side');
+    foilBody.setPointerCapture(e.pointerId);
+    playSfx('flip');
+  });
+  function stopPeekingSide() {
+    sealedPackCard.classList.remove('peeking-side');
+  }
+  foilBody.addEventListener('pointerup', stopPeekingSide);
+  foilBody.addEventListener('pointercancel', stopPeekingSide);
 
   function updateTearProgress(clientX) {
     const rect = packTearTrack.getBoundingClientRect();

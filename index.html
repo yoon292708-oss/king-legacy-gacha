@@ -87,25 +87,36 @@
           </div>
         </div>
 
-        <!-- Phase 1: Drag-to-tear Foil Pack -->
+        <!-- Phase 1: Drag-to-tear Foil Pack (with 3D Left-Click Side Peek) -->
         <div id="sealedPackArea" class="sealed-area">
-          <div id="sealedPackCard" class="foil-pack drag-pack">
-            <div id="foilTopCap" class="foil-top-cap">
-              <div class="foil-cap-pattern">KING LEGACY BOOSTER</div>
+          <div class="pack-3d-stage">
+            <div id="sealedPackCard" class="foil-pack drag-pack">
+              <div class="foil-front-face">
+                <div id="foilTopCap" class="foil-top-cap">
+                  <div class="foil-cap-pattern">KING LEGACY BOOSTER</div>
+                </div>
+                <div id="packTearTrack" class="pack-tear-track">
+                  <div id="tearSeamGlow" class="tear-seam-glow"></div>
+                  <div class="tear-guide-text">──▶ 끝까지 드래그해서 봉지 뜯기</div>
+                  <div id="tearHandle" class="tear-handle" role="slider" aria-label="드래그해서 팩 뜯기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">✂️</div>
+                </div>
+                <div id="foilBody" class="foil-body" title="좌클릭을 누르고 있으면 카드팩 옆면을 볼 수 있습니다">
+                  <div class="foil-shine"></div>
+                  <div id="foilBadge" class="foil-badge">ALL 184 · FREE</div>
+                  <div class="foil-preview-thumbs" id="foilPreviewThumbs"></div>
+                  <h3 id="foilPackTitle" class="foil-title">KING LEGACY</h3>
+                  <p id="foilPackSub" class="foil-sub">5 CARDS PACK</p>
+                  <div class="foil-cta">🔍 좌클릭 꾹 눌러 옆면 보기 · ✂️ 위선 드래그로 뜯기</div>
+                </div>
+              </div>
+              <!-- 3D Right Side Edge of the Pack -->
+              <div id="foilSideEdge" class="foil-side-edge">
+                <div class="side-foil-header">SIDE</div>
+                <div id="sideCardSlivers" class="side-card-slivers"></div>
+                <div id="sideTierHint" class="side-tier-hint">NORMAL</div>
+              </div>
             </div>
-            <div id="packTearTrack" class="pack-tear-track">
-              <div id="tearSeamGlow" class="tear-seam-glow"></div>
-              <div class="tear-guide-text">──▶ 끝까지 드래그해서 봉지 뜯기</div>
-              <div id="tearHandle" class="tear-handle" role="slider" aria-label="드래그해서 팩 뜯기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">✂️</div>
-            </div>
-            <div class="foil-body">
-              <div class="foil-shine"></div>
-              <div id="foilBadge" class="foil-badge">ALL 184 · FREE</div>
-              <div class="foil-preview-thumbs" id="foilPreviewThumbs"></div>
-              <h3 id="foilPackTitle" class="foil-title">KING LEGACY</h3>
-              <p id="foilPackSub" class="foil-sub">5 CARDS PACK</p>
-              <div class="foil-cta">✂️ 위 절취선을 오른쪽으로 드래그!</div>
-            </div>
+            <p class="peek-tip muted">💡 <strong>팁:</strong> 카드팩 그림 부분을 <strong>좌클릭으로 꾹 누르면</strong> 옆면이 돌아가며 전설 이상 카드 여부를 미리 엿볼 수 있습니다!</p>
           </div>
         </div>
 
