@@ -1124,3 +1124,101 @@ body.shake { animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97); }
 .trade-side-meta span { font-size: 10px; font-weight: 700; }
 .trade-arrow { text-align: center; font-size: 18px; font-weight: 900; color: var(--gold); }
 .trade-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+
+/* ==================== DRAG-TO-TEAR PACK & SWIPEABLE STACK ==================== */
+.pack-btns.single-btn { grid-template-columns: 1fr; }
+
+.drag-pack {
+  position: relative; width: 295px; overflow: visible; touch-action: none;
+  cursor: default;
+}
+.drag-pack:hover { transform: none; }
+.foil-top-cap {
+  background: linear-gradient(135deg, #f59e0b, #b45309);
+  border-radius: 16px 16px 0 0;
+  padding: 12px 14px; text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,0.28);
+  transform-origin: bottom left;
+  transition: transform 0.12s ease-out, opacity 0.25s ease;
+}
+.foil-cap-pattern {
+  font-size: 11px; font-weight: 900; letter-spacing: 1.5px; color: #fef3c7;
+}
+.foil-top-cap.torn-off {
+  transform: translate(35px, -65px) rotate(-26deg) !important;
+  opacity: 0;
+}
+
+.pack-tear-track {
+  position: relative; height: 42px;
+  background: repeating-linear-gradient(45deg, rgba(245,158,11,0.22), rgba(245,158,11,0.22) 8px, rgba(15,23,42,0.95) 8px, rgba(15,23,42,0.95) 16px);
+  border-top: 2px dashed rgba(251, 191, 36, 0.75);
+  border-bottom: 2px dashed rgba(251, 191, 36, 0.75);
+  display: flex; align-items: center; padding: 0 6px;
+  touch-action: none; user-select: none; cursor: ew-resize;
+}
+.tear-seam-glow {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+  background: linear-gradient(90deg, rgba(251,191,36,0.85), rgba(236,72,153,0.8));
+  box-shadow: 0 0 24px rgba(251,191,36,0.9);
+  pointer-events: none;
+}
+.tear-guide-text {
+  width: 100%; text-align: center; font-size: 11px; font-weight: 800;
+  color: #fde68a; pointer-events: none; z-index: 1; padding-left: 26px;
+}
+.tear-handle {
+  position: absolute; left: 4px; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 34px; border-radius: 10px; z-index: 3;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  border: 2px solid #fff; color: #0f172a; font-size: 17px;
+  display: grid; place-items: center;
+  box-shadow: 0 0 18px rgba(251,191,36,0.9);
+  cursor: grab; touch-action: none;
+}
+.tear-handle:active { cursor: grabbing; transform: translateY(-50%) scale(1.08); }
+
+/* SWIPEABLE CARD STACK */
+.card-stack-area {
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  padding: 10px 0 18px; user-select: none;
+}
+.stack-progress-bar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+}
+.stack-counter {
+  background: rgba(245,158,11,0.2); border: 1px solid rgba(245,158,11,0.6);
+  color: #fde68a; font-size: 13px; font-weight: 900; padding: 5px 12px; border-radius: 999px;
+}
+.stack-hint { font-size: 13px; color: #cbd5e1; font-weight: 700; }
+
+.card-stack-pile {
+  position: relative; width: 255px; height: 355px;
+  margin: 6px auto; touch-action: none;
+}
+.stack-card {
+  position: absolute; inset: 0; border-radius: 16px;
+  background: linear-gradient(170deg, #1e293b 0%, #0b1120 100%);
+  border: 2px solid rgba(255,255,255,0.22);
+  padding: 12px; display: flex; flex-direction: column;
+  box-shadow: 0 20px 45px rgba(0,0,0,0.75);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  touch-action: none; user-select: none;
+}
+.stack-card.is-top { cursor: grab; z-index: 10; }
+.stack-card.is-top:active { cursor: grabbing; }
+.stack-card.dragging { transition: none !important; }
+.stack-card.fly-left  { transform: translate(-420px, 35px) rotate(-24deg) !important; opacity: 0; pointer-events: none; }
+.stack-card.fly-right { transform: translate(420px, 35px) rotate(24deg) !important; opacity: 0; pointer-events: none; }
+.stack-card.last-card-special {
+  box-shadow: 0 0 36px rgba(245, 158, 11, 0.55), 0 20px 45px rgba(0,0,0,0.8);
+}
+.swipe-dir-badge {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 900;
+  background: rgba(7,11,20,0.9); border: 1px solid rgba(251,191,36,0.7); color: #fde68a;
+  opacity: 0; pointer-events: none; z-index: 5; transition: opacity 0.12s;
+}
+.swipe-dir-badge.left { left: 10px; }
+.swipe-dir-badge.right { right: 10px; }

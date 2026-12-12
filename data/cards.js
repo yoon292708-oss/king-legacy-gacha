@@ -82,7 +82,7 @@ window.KING_GACHA_DATA = {
     "id": "king_pack",
     "name": "킹 피스 올인원 카드팩",
     "engName": "King Legacy All-Star Pack",
-    "desc": "로블럭스 킹피스의 모든 열매(45종) · 모든 무기(61종) · 모든 방어구(78종) 총 184종이 모두 들어있는 무료 메탈릭 부스터 팩! 신화 극악 확률(0.15%)",
+    "desc": "로블럭스 킹피스의 모든 열매(45종) · 모든 무기(61종) · 모든 방어구(78종) 총 184종이 모두 들어있는 무료 메탈릭 부스터 팩! 마지막 5번째 카드는 고등급 확률 대폭 UP!",
     "cardsPerPack": 5,
     "categories": [
       "fruit",
@@ -103,11 +103,11 @@ window.KING_GACHA_DATA = {
     "lastSlotRates": {
       "Common": 0,
       "Uncommon": 0,
-      "Rare": 58,
-      "Epic": 28.5,
-      "Legendary": 10,
-      "Limited": 3,
-      "Mythical": 0.5
+      "Rare": 35,
+      "Epic": 38,
+      "Legendary": 19,
+      "Limited": 6,
+      "Mythical": 2
     }
   }
 },

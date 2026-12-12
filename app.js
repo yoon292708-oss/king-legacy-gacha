@@ -558,166 +558,297 @@
         </div>
         <div class="pack-meta">
           <h3>${esc(pack.name)}</h3>
-          <div class="eng">${esc(pack.engName)} · 팩당 ${pack.cardsPerPack}장 (마지막 장 Rare+ 확정)</div>
+          <div class="eng">${esc(pack.engName)} · 팩당 ${pack.cardsPerPack}장 (마지막 5번째 카드 확률 대폭 UP!)</div>
           <p>${esc(pack.desc)}</p>
         </div>
         <div class="pack-rate-chips">
-          <span class="rate-chip" style="color:var(--mythic)">🔥 신화 ${pack.normalRates.Mythical}% (막장 ${pack.lastSlotRates.Mythical}% · 천장없음)</span>
-          <span class="rate-chip" style="color:var(--limited)">한정 ${pack.normalRates.Limited}% (막장 ${pack.lastSlotRates.Limited}%)</span>
-          <span class="rate-chip" style="color:var(--legend)">전설 ${pack.normalRates.Legendary}% (막장 ${pack.lastSlotRates.Legendary}%)</span>
-          <span class="rate-chip" style="color:var(--epic)">영웅 ${pack.normalRates.Epic}% (막장 ${pack.lastSlotRates.Epic}%)</span>
+          <span class="rate-chip" style="color:var(--mythic)">🔥 신화 ${pack.normalRates.Mythical}% (마지막 ${pack.lastSlotRates.Mythical}% · 천장없음)</span>
+          <span class="rate-chip" style="color:var(--limited)">한정 ${pack.normalRates.Limited}% (마지막 ${pack.lastSlotRates.Limited}%)</span>
+          <span class="rate-chip" style="color:var(--legend)">전설 ${pack.normalRates.Legendary}% (마지막 ${pack.lastSlotRates.Legendary}%)</span>
+          <span class="rate-chip" style="color:var(--epic)">영웅 ${pack.normalRates.Epic}% (마지막 ${pack.lastSlotRates.Epic}%)</span>
         </div>
-        <div class="pack-btns">
-          <button class="btn-primary open-1-btn">🎴 1팩 열기 (5장)</button>
-          <button class="btn-gold open-5-btn">🔥 5팩 연속 (25장)</button>
-          <button class="btn-amber open-10-btn">⚡ 10팩 연속 (50장)</button>
+        <div class="pack-btns single-btn">
+          <button class="btn-gold open-1-btn">🎴 카드팩 1개 열기 (5장)</button>
         </div>
       `;
       cardEl.querySelector('.open-1-btn').addEventListener('click', () => openPacks(pack.id, 1));
-      cardEl.querySelector('.open-5-btn').addEventListener('click', () => openPacks(pack.id, 5));
-      cardEl.querySelector('.open-10-btn').addEventListener('click', () => openPacks(pack.id, 10));
       grid.appendChild(cardEl);
     }
   }
 
-  // ==================== PACK OPENING STAGE ====================
+  // ==================== PACK OPENING STAGE (DRAG TO TEAR + SWIPE STACK) ====================
   const packShopView = document.getElementById('packShopView');
   const packStageView = document.getElementById('packStageView');
   const sealedPackArea = document.getElementById('sealedPackArea');
   const sealedPackCard = document.getElementById('sealedPackCard');
+  const foilTopCap = document.getElementById('foilTopCap');
+  const packTearTrack = document.getElementById('packTearTrack');
+  const tearHandle = document.getElementById('tearHandle');
+  const tearSeamGlow = document.getElementById('tearSeamGlow');
+  const cardStackArea = document.getElementById('cardStackArea');
+  const cardStackPile = document.getElementById('cardStackPile');
   const dealtCardsArea = document.getElementById('dealtCardsArea');
-  const flipAllBtn = document.getElementById('flipAllBtn');
   const pullAgainBtn = document.getElementById('pullAgainBtn');
   const pullSummaryBar = document.getElementById('pullSummaryBar');
 
+  let tearing = false;
+
+  function resetTearUI() {
+    tearing = false;
+    tearHandle.style.left = '4px';
+    tearHandle.setAttribute('aria-valuenow', '0');
+    tearSeamGlow.style.width = '0%';
+    foilTopCap.classList.remove('torn-off');
+    foilTopCap.style.transform = '';
+    sealedPackCard.classList.remove('ripping');
+  }
+
   function enterPackStage() {
     const pack = PACKS[activeSession.packId];
+    activeSession.stackIdx = 0;
     packShopView.classList.add('hidden');
     packStageView.classList.remove('hidden');
 
-    document.getElementById('stagePackName').textContent = `${pack.name} × ${activeSession.count}`;
-    document.getElementById('stagePackInfo').textContent = '봉인된 메탈릭 팩을 클릭해 찢어서 개봉하세요!';
+    document.getElementById('stagePackName').textContent = pack.name;
+    document.getElementById('stagePackInfo').textContent = '✂️ 절취선을 오른쪽 끝까지 드래그해서 카드 봉지를 뜯으세요!';
 
+    resetTearUI();
     sealedPackArea.classList.remove('hidden');
-    sealedPackCard.classList.remove('ripping');
+    cardStackArea.classList.add('hidden');
+    cardStackPile.innerHTML = '';
     dealtCardsArea.classList.add('hidden');
     dealtCardsArea.innerHTML = '';
-    flipAllBtn.classList.add('hidden');
     pullAgainBtn.classList.add('hidden');
     pullSummaryBar.classList.add('hidden');
 
-    document.getElementById('foilBadge').textContent = `${pack.badge} × ${activeSession.count}`;
+    document.getElementById('foilBadge').textContent = pack.badge;
     document.getElementById('foilPackTitle').textContent = pack.name;
     document.getElementById('foilPackSub').textContent = `${activeSession.pulls.length} CARDS INSIDE`;
     const thumbs = getPreviewThumbs();
     document.getElementById('foilPreviewThumbs').innerHTML = thumbs.map(t => `<img src="${esc(t.image)}" alt="" />`).join('');
   }
 
+  function updateTearProgress(clientX) {
+    const rect = packTearTrack.getBoundingClientRect();
+    const maxTravel = Math.max(40, rect.width - 44);
+    const dx = Math.max(0, Math.min(maxTravel, clientX - rect.left - 18));
+    const pct = dx / maxTravel;
+
+    tearHandle.style.left = `${4 + dx}px`;
+    tearHandle.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+    tearSeamGlow.style.width = `${Math.round(pct * 100)}%`;
+    foilTopCap.style.transform = `translate(${pct * 12}px, ${-pct * 16}px) rotate(${-pct * 12}deg)`;
+
+    if (pct >= 0.82 && !activeSession.ripped) {
+      tearing = false;
+      ripOpenPack();
+    }
+  }
+
+  packTearTrack.addEventListener('pointerdown', (e) => {
+    if (!activeSession || activeSession.ripped) return;
+    tearing = true;
+    packTearTrack.setPointerCapture(e.pointerId);
+    updateTearProgress(e.clientX);
+  });
+  packTearTrack.addEventListener('pointermove', (e) => {
+    if (!tearing || !activeSession || activeSession.ripped) return;
+    updateTearProgress(e.clientX);
+  });
+  function endTearDrag() {
+    if (!tearing) return;
+    tearing = false;
+    if (activeSession && !activeSession.ripped) {
+      resetTearUI();
+      showToast('✂️ 가위 아이콘을 오른쪽 끝까지 드래그해서 뜯으세요!');
+    }
+  }
+  packTearTrack.addEventListener('pointerup', endTearDrag);
+  packTearTrack.addEventListener('pointercancel', endTearDrag);
+
   function ripOpenPack() {
     if (!activeSession || activeSession.ripped) return;
     activeSession.ripped = true;
     playSfx('rip');
+    foilTopCap.classList.add('torn-off');
     sealedPackCard.classList.add('ripping');
 
     const rect = sealedPackCard.getBoundingClientRect();
-    spawnParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, '#f59e0b', 45);
+    spawnParticles(rect.left + rect.width / 2, rect.top + 40, '#fbbf24', 50);
 
     setTimeout(() => {
       sealedPackArea.classList.add('hidden');
-      renderDealtCards();
-    }, 380);
+      renderSwipeStack();
+    }, 360);
   }
 
-  sealedPackCard.addEventListener('click', ripOpenPack);
-  sealedPackCard.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ripOpenPack(); }
-  });
-
-  function renderDealtCards() {
-    const pulls = activeSession.pulls;
+  function renderSwipeStack() {
+    cardStackArea.classList.remove('hidden');
     dealtCardsArea.classList.remove('hidden');
-    dealtCardsArea.classList.toggle('multi-pack', pulls.length > 5);
-    dealtCardsArea.innerHTML = '';
+    dealtCardsArea.classList.remove('multi-pack');
+    document.getElementById('stagePackInfo').textContent = '카드를 좌우로 드래그해서 한 장씩 넘겨보세요!';
+    renderTopStackView();
+  }
 
-    document.getElementById('stagePackInfo').textContent = '카드를 1장씩 클릭해 긴장감 있게 뒤집거나 [모두 뒤집기]를 누르세요!';
-    flipAllBtn.classList.remove('hidden');
+  function renderTopStackView() {
+    const pulls = activeSession.pulls;
+    const idx = activeSession.stackIdx;
 
-    pulls.forEach((p, idx) => {
+    if (idx >= pulls.length) {
+      finishSwipePack();
+      return;
+    }
+
+    const isLastCard = idx === pulls.length - 1;
+    const counterEl = document.getElementById('stackCounterBadge');
+    counterEl.textContent = isLastCard
+      ? `🔥 마지막 ${idx + 1} / ${pulls.length} 번째 카드! (고등급 확률 UP!)`
+      : `${idx + 1} / ${pulls.length} 번째 카드`;
+    document.getElementById('stackHintText').textContent = isLastCard
+      ? '마지막 카드를 좌우로 드래그해 결과를 확정하세요! ◀──▶'
+      : '카드를 좌우로 드래그해서 넘기세요! ◀──▶';
+
+    cardStackPile.innerHTML = '';
+    // Render from bottom (pulls.length - 1) up to top (idx)
+    const visibleEnd = Math.min(pulls.length - 1, idx + 3);
+    for (let i = visibleEnd; i >= idx; i--) {
+      const p = pulls[i];
+      const depth = i - idx;
+      const isTop = depth === 0;
       const rInfo = RARITIES[p.card.rarity];
       const catInfo = DATA.categories[p.card.category];
-      const el = document.createElement('div');
-      el.className = 'gacha-card';
-      el.dataset.idx = idx;
-      el.innerHTML = `
-        <div class="gacha-card-inner">
-          <div class="card-face card-back aura-${esc(p.card.rarity)}">
-            <div class="back-emblem">${catInfo.icon}</div>
-            <div class="back-hint">KING LEGACY</div>
-          </div>
-          <div class="card-face card-front r-border-${esc(p.card.rarity)}">
-            <div class="card-front-top">
-              <span class="rarity-tag" style="background:${rInfo.color}">${esc(p.card.rarity)}</span>
-              <span class="cat-tag">${catInfo.icon} ${esc(catInfo.ko)}</span>
-            </div>
-            <div class="card-art-box">
-              ${p.isNew ? '<span class="new-ribbon">NEW!</span>' : `<span class="dupe-pill">×${p.newTotal}</span>`}
-              <img src="${esc(p.card.image)}" alt="${esc(p.card.name)}" />
-            </div>
-            <div class="card-front-footer">
-              <div class="card-title" title="${esc(p.card.name)}">${esc(p.card.name)}</div>
-              <div class="card-sub">${esc(p.card.subType)}</div>
-            </div>
-          </div>
+
+      const cardEl = document.createElement('div');
+      cardEl.className = `stack-card r-border-${esc(p.card.rarity)} ${isTop ? 'is-top' : ''} ${isTop && isLastCard ? 'last-card-special' : ''}`;
+      if (!isTop) {
+        cardEl.style.transform = `translateY(${depth * 8}px) scale(${1 - depth * 0.04})`;
+        cardEl.style.filter = 'brightness(0.75)';
+      }
+
+      cardEl.innerHTML = `
+        <div class="swipe-dir-badge left">◀ 넘기기</div>
+        <div class="swipe-dir-badge right">넘기기 ▶</div>
+        <div class="card-front-top">
+          <span class="rarity-tag" style="background:${rInfo.color}">${esc(p.card.rarity)}</span>
+          <span class="cat-tag">${catInfo.icon} ${esc(catInfo.ko)}</span>
+        </div>
+        <div class="card-art-box">
+          ${p.isNew ? '<span class="new-ribbon">NEW!</span>' : `<span class="dupe-pill">×${p.newTotal}</span>`}
+          <img src="${esc(p.card.image)}" alt="${esc(p.card.name)}" draggable="false" />
+        </div>
+        <div class="card-front-footer">
+          <div class="card-title" title="${esc(p.card.name)}">${esc(p.card.name)}</div>
+          <div class="card-sub">${esc(p.card.subType)}</div>
         </div>
       `;
-      el.addEventListener('click', () => {
-        if (!p.flipped) flipCardAt(idx, el, true);
-        else openDetailModal(p.card.id);
-      });
-      dealtCardsArea.appendChild(el);
-    });
+
+      if (isTop) {
+        triggerCardRevealEffects(p.card, cardEl);
+        attachSwipeDrag(cardEl, idx);
+      }
+
+      cardStackPile.appendChild(cardEl);
+    }
   }
 
-  function flipCardAt(idx, cardEl, allowCutscene = true) {
-    const p = activeSession.pulls[idx];
-    if (p.flipped) return;
-    p.flipped = true;
-    cardEl.classList.add('flipped');
-
-    const r = p.card.rarity;
-    const rect = cardEl.getBoundingClientRect();
+  function triggerCardRevealEffects(card, el) {
+    const r = card.rarity;
+    const rect = cardStackPile.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
 
     if (r === 'Mythical') {
       playSfx('mythic');
       spawnParticles(cx, cy, '#ec4899', 65);
-      if (allowCutscene) showCutscene(p.card);
+      showCutscene(card);
     } else if (r === 'Limited') {
       playSfx('legend');
       spawnParticles(cx, cy, '#06b6d4', 44);
-      if (allowCutscene) showCutscene(p.card);
+      showCutscene(card);
     } else if (r === 'Legendary') {
       playSfx('legend');
       spawnParticles(cx, cy, '#f59e0b', 36);
-      if (allowCutscene && activeSession.count === 1) showCutscene(p.card);
+      showCutscene(card);
     } else if (r === 'Epic' || r === 'Rare') {
       playSfx('rare');
-      spawnParticles(cx, cy, RARITIES[r].color, 16);
+      spawnParticles(cx, cy, RARITIES[r].color, 18);
     } else {
       playSfx('flip');
     }
-
-    checkAllFlipped();
   }
 
-  function checkAllFlipped() {
-    if (!activeSession) return;
-    if (!activeSession.pulls.every(p => p.flipped)) return;
+  function attachSwipeDrag(cardEl, idx) {
+    let dragging = false;
+    let startX = 0;
+    let curDx = 0;
+    const leftBadge = cardEl.querySelector('.swipe-dir-badge.left');
+    const rightBadge = cardEl.querySelector('.swipe-dir-badge.right');
 
-    flipAllBtn.classList.add('hidden');
+    cardEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      dragging = true;
+      startX = e.clientX;
+      curDx = 0;
+      cardEl.classList.add('dragging');
+      cardEl.setPointerCapture(e.pointerId);
+    });
+
+    cardEl.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      curDx = e.clientX - startX;
+      cardEl.style.transform = `translateX(${curDx}px) rotate(${curDx * 0.06}deg)`;
+      leftBadge.style.opacity = curDx < -25 ? String(Math.min(1, (-curDx - 25) / 50)) : '0';
+      rightBadge.style.opacity = curDx > 25 ? String(Math.min(1, (curDx - 25) / 50)) : '0';
+    });
+
+    function finishDrag() {
+      if (!dragging) return;
+      dragging = false;
+      cardEl.classList.remove('dragging');
+      leftBadge.style.opacity = '0';
+      rightBadge.style.opacity = '0';
+
+      if (Math.abs(curDx) >= 70) {
+        const dir = curDx > 0 ? 'fly-right' : 'fly-left';
+        cardEl.classList.add(dir);
+        playSfx('flip');
+        appendToRevealedTray(activeSession.pulls[idx]);
+        activeSession.stackIdx += 1;
+        setTimeout(() => renderTopStackView(), 210);
+      } else {
+        cardEl.style.transform = '';
+      }
+    }
+
+    cardEl.addEventListener('pointerup', finishDrag);
+    cardEl.addEventListener('pointercancel', finishDrag);
+  }
+
+  function appendToRevealedTray(p) {
+    const rInfo = RARITIES[p.card.rarity];
+    const catInfo = DATA.categories[p.card.category];
+    const el = document.createElement('div');
+    el.className = `coll-card r-border-${esc(p.card.rarity)}`;
+    el.innerHTML = `
+      <div class="coll-img-wrap">
+        ${p.isNew ? '<span class="new-ribbon">NEW!</span>' : `<span class="count-badge">×${p.newTotal}</span>`}
+        <img src="${esc(p.card.image)}" alt="${esc(p.card.name)}" />
+      </div>
+      <div class="coll-name" title="${esc(p.card.name)}">${esc(p.card.name)}</div>
+      <div class="coll-sub">
+        <span style="color:${rInfo.color};font-weight:800">${esc(p.card.rarity)}</span>
+        <span>${catInfo.icon} ${esc(catInfo.ko)}</span>
+      </div>
+    `;
+    el.addEventListener('click', () => openDetailModal(p.card.id));
+    dealtCardsArea.appendChild(el);
+  }
+
+  function finishSwipePack() {
+    cardStackArea.classList.add('hidden');
+    document.getElementById('stagePackInfo').textContent = '카드팩 개봉 완료! 카드를 눌러 상세 정보를 확인하세요.';
     pullAgainBtn.classList.remove('hidden');
-    pullAgainBtn.textContent = `🎴 ${activeSession.count}팩 다시 뽑기`;
+    pullAgainBtn.textContent = '🎴 1팩 더 뽑기';
 
     const newCount = activeSession.pulls.filter(p => p.isNew).length;
     const countsByR = {};
@@ -735,28 +866,9 @@
     pullSummaryBar.classList.remove('hidden');
   }
 
-  flipAllBtn.addEventListener('click', () => {
-    if (!activeSession) return;
-    const cardsEls = Array.from(dealtCardsArea.querySelectorAll('.gacha-card'));
-    const unflipped = activeSession.pulls.filter(p => !p.flipped);
-    const bestHigh = unflipped
-      .filter(p => p.card.rarity === 'Mythical' || p.card.rarity === 'Limited')
-      .sort((a, b) => RARITIES[b.card.rarity].order - RARITIES[a.card.rarity].order)[0];
-
-    let delay = 0;
-    const step = cardsEls.length > 15 ? 20 : 60;
-    cardsEls.forEach((el, idx) => {
-      if (!activeSession.pulls[idx].flipped) {
-        setTimeout(() => flipCardAt(idx, el, false), delay);
-        delay += step;
-      }
-    });
-    if (bestHigh) setTimeout(() => showCutscene(bestHigh.card), delay + 180);
-  });
-
   pullAgainBtn.addEventListener('click', () => {
     if (!activeSession) return;
-    openPacks(activeSession.packId, activeSession.count);
+    openPacks(activeSession.packId, 1);
   });
 
   document.getElementById('backToShopBtn').addEventListener('click', () => {
