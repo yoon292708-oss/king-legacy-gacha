@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>킹 피스 카드팩 가챠 — King Legacy Card Gacha (184종)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-ambient">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <canvas id="fxCanvas"></canvas>
+
+  <!-- High-Tier Cutscene Flash Overlay -->
+  <div id="cutsceneOverlay" class="cutscene hidden">
+    <div class="cutscene-rays"></div>
+    <div class="cutscene-inner">
+      <div id="cutsceneTier" class="cutscene-tier">MYTHICAL!</div>
+      <div class="cutscene-card-wrap">
+        <img id="cutsceneImg" src="" alt="" />
+      </div>
+      <div id="cutsceneName" class="cutscene-name">Dragon Fruit</div>
+      <div class="cutscene-tap">클릭해서 계속</div>
+    </div>
+  </div>
+
+  <!-- Top HUD -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-crown">👑</div>
+      <div>
+        <h1>KING LEGACY <span class="accent">GACHA</span></h1>
+        <p class="subtitle">킹 피스 실사 카드팩 · 친구 랭킹 · 실시간 카드 거래</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-btn active" data-tab="gacha">🎴 카드팩 뽑기</button>
+      <button class="nav-btn" data-tab="collection">📖 도감 <span id="navCollBadge" class="pill">0/184</span></button>
+      <button class="nav-btn" data-tab="shelf">🏆 내 선반 <span id="navShelfBadge" class="pill">0/9</span></button>
+      <button class="nav-btn" data-tab="rank">🥇 친구 랭크</button>
+      <button class="nav-btn" data-tab="trade">🤝 거래</button>
+      <button class="nav-btn" data-tab="rates">📊 확률표</button>
+    </nav>
+
+    <div class="hud-right">
+      <span id="serverModeBadge" class="mode-badge" title="서버 연결 상태">📁 로컬</span>
+      <button id="authOpenBtn" class="btn-primary btn-auth">👤 로그인</button>
+      <div id="userHudBox" class="user-hud hidden">
+        <span class="user-name-pill">👤 <strong id="hudUsername">User</strong></span>
+        <button id="logoutBtn" class="btn-ghost btn-sm">로그아웃</button>
+      </div>
+      <button id="soundToggleBtn" class="btn-icon" title="효과음 켜기/끄기">🔊</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: GACHA -->
+    <section id="tab-gacha" class="tab-panel active">
+      <div class="pity-bar">
+        <div class="pity-item">
+          <span class="pity-label">🌟 전설+ 천장 (Legendary / Limited)</span>
+          <div class="progress-track">
+            <div id="legendPityFill" class="progress-fill legend"></div>
+          </div>
+          <span id="legendPityText" class="pity-count">0 / 15 팩</span>
+        </div>
+        <div class="pity-item">
+          <span class="pity-label">🔥 신화(Mythical): <strong>천장 없음</strong> · 순수 확률 0.15% (막장 0.5%)</span>
+        </div>
+      </div>
+
+      <div id="packShopView" class="pack-grid single-pack"></div>
+
+      <div id="packStageView" class="stage hidden">
+        <div class="stage-header">
+          <button id="backToShopBtn" class="btn-ghost">← 팩 화면으로</button>
+          <div class="stage-title-wrap">
+            <h2 id="stagePackName">킹 피스 올인원 카드팩</h2>
+            <span id="stagePackInfo" class="stage-sub">카드를 클릭하거나 모두 뒤집기를 누르세요</span>
+          </div>
+          <div class="stage-actions">
+            <button id="flipAllBtn" class="btn-primary hidden">✨ 모두 뒤집기</button>
+            <button id="pullAgainBtn" class="btn-gold hidden">🎴 다시 뽑기</button>
+          </div>
+        </div>
+
+        <div id="sealedPackArea" class="sealed-area">
+          <div id="sealedPackCard" class="foil-pack" tabindex="0" role="button" aria-label="메탈릭 부스터 팩 찢어서 열기">
+            <div class="foil-top-strip">
+              <span class="tear-line">✂️ 여기를 클릭하여 개봉 (CLICK TO RIP)</span>
+            </div>
+            <div class="foil-body">
+              <div class="foil-shine"></div>
+              <div id="foilBadge" class="foil-badge">ALL 184 · FREE</div>
+              <div class="foil-preview-thumbs" id="foilPreviewThumbs"></div>
+              <h3 id="foilPackTitle" class="foil-title">KING LEGACY</h3>
+              <p id="foilPackSub" class="foil-sub">5 CARDS PACK</p>
+              <div class="foil-cta">🔥 클릭해서 메탈릭 팩 찢기!</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="dealtCardsArea" class="dealt-area hidden"></div>
+        <div id="pullSummaryBar" class="pull-summary hidden"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: COLLECTION & INVENTORY -->
+    <section id="tab-collection" class="tab-panel">
+      <div class="collection-header">
+        <div class="coll-stats-grid">
+          <div class="stat-pill">
+            <span>전체 도감</span>
+            <strong id="collTotal">0 / 184</strong>
+          </div>
+          <div class="stat-pill fruit">
+            <span>🍇 열매</span>
+            <strong id="collFruit">0 / 45</strong>
+          </div>
+          <div class="stat-pill weapon">
+            <span>⚔️ 무기</span>
+            <strong id="collWeapon">0 / 61</strong>
+          </div>
+          <div class="stat-pill accessory">
+            <span>🛡️ 방어구</span>
+            <strong id="collAcc">0 / 78</strong>
+          </div>
+          <div class="stat-pill power">
+            <span>⚡ 수집 점수</span>
+            <strong id="collPower">0</strong>
+          </div>
+        </div>
+
+        <div class="coll-controls">
+          <div class="filter-group" id="catFilters">
+            <button class="chip active" data-cat="all">전체 (184)</button>
+            <button class="chip" data-cat="fruit">🍇 열매 (45)</button>
+            <button class="chip" data-cat="weapon">⚔️ 무기 (61)</button>
+            <button class="chip" data-cat="accessory">🛡️ 방어구 (78)</button>
+          </div>
+
+          <div class="filter-group" id="rarityFilters">
+            <button class="chip active" data-rarity="all">전 등급</button>
+            <button class="chip r-Mythical" data-rarity="Mythical">신화</button>
+            <button class="chip r-Limited" data-rarity="Limited">한정</button>
+            <button class="chip r-Legendary" data-rarity="Legendary">전설</button>
+            <button class="chip r-Epic" data-rarity="Epic">영웅</button>
+            <button class="chip r-Rare" data-rarity="Rare">희귀</button>
+            <button class="chip r-Uncommon" data-rarity="Uncommon">고급</button>
+            <button class="chip r-Common" data-rarity="Common">일반</button>
+          </div>
+
+          <div class="search-sort-row">
+            <input id="searchInput" type="search" placeholder="아이템 이름 검색 (예: Dragon, Night Blade, Depth...)" />
+            <select id="ownedFilter">
+              <option value="all">모두 보기</option>
+              <option value="owned">보유한 카드만</option>
+              <option value="missing">미보유 카드만</option>
+            </select>
+            <select id="sortSelect">
+              <option value="rarity-desc">등급 높은 순</option>
+              <option value="rarity-asc">등급 낮은 순</option>
+              <option value="count-desc">보유 수량 순</option>
+              <option value="name-asc">이름 순 (A-Z)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="collectionGrid" class="collection-grid"></div>
+    </section>
+
+    <!-- TAB 3: 9-SLOT SHOWCASE SHELF -->
+    <section id="tab-shelf" class="tab-panel">
+      <div class="card-panel shelf-panel">
+        <div class="shelf-head">
+          <div>
+            <h2>🏆 나만의 9칸 최애 선반 (진열장)</h2>
+            <p class="muted">가챠나 거래로 획득한 카드 중 9장을 진열대에 배치해보세요.</p>
+          </div>
+          <button id="autoFillShelfBtn" class="btn-gold">✨ 최고 등급 자동 배치</button>
+        </div>
+        <div id="shelfGrid" class="shelf-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FRIENDS RANKING -->
+    <section id="tab-rank" class="tab-panel">
+      <div class="card-panel">
+        <div class="shelf-head">
+          <div>
+            <h2>🥇 친구들 수집 랭킹</h2>
+            <p id="rankModeDesc" class="muted">로그인한 친구들의 도감 수집률과 수집 점수 순위입니다.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="refreshRankBtn" class="btn-primary">🔄 랭킹 새로고침</button>
+          </div>
+        </div>
+
+        <!-- Local / GitHub Pages rank share bar (shown when offline/static) -->
+        <div id="localRankShareBox" class="local-share-box hidden">
+          <div class="muted">💡 <strong>정적(GitHub Pages / 로컬) 모드:</strong> 서버 없이 친구와 랭킹을 겨루려면 내 랭크 코드를 복사해 친구에게 보내고, 친구 코드를 등록하세요!</div>
+          <div class="transfer-actions">
+            <button id="copyRankCodeBtn" class="btn-amber">📋 내 랭크 코드 복사</button>
+            <input id="friendRankCodeInput" type="text" placeholder="친구의 랭크 코드 붙여넣기..." style="flex:1;min-width:200px" />
+            <button id="addFriendRankBtn" class="btn-gold">➕ 친구 랭크 등록</button>
+          </div>
+        </div>
+
+        <div id="leaderboardList" class="leaderboard-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CARD TRADING -->
+    <section id="tab-trade" class="tab-panel">
+      <div class="rates-layout">
+        <div class="card-panel">
+          <h2>📤 카드 거래 / 선물 올리기</h2>
+          <p id="tradeModeDesc" class="muted">보유 중인 카드를 친구나 공개 거래소에 올려 원하는 카드와 교환하거나 선물할 수 있습니다.</p>
+
+          <div class="trade-form">
+            <div class="form-field">
+              <label>내가 줄 카드 (보유 중)</label>
+              <select id="tradeOfferSelect"></select>
+              <div id="tradeOfferPreview" class="trade-card-mini-preview"></div>
+            </div>
+
+            <div class="form-field">
+              <label>내가 받을 카드 (교환 조건)</label>
+              <select id="tradeWantSelect"></select>
+              <div id="tradeWantPreview" class="trade-card-mini-preview"></div>
+            </div>
+
+            <div class="form-field">
+              <label>대상 친구 닉네임 (비워두면 전체 공개)</label>
+              <input id="tradeTargetInput" type="text" placeholder="예: 철수 (비우면 누구나 교환 가능)" />
+            </div>
+
+            <button id="createTradeBtn" class="btn-gold">🤝 거래 등록하기</button>
+          </div>
+
+          <!-- P2P Code box for static/GitHub Pages mode -->
+          <div id="offlineTradeCodeBox" class="transfer-box hidden">
+            <h4>🎁 P2P 카드 선물/교환 코드 (오프라인 / GitHub Pages용)</h4>
+            <p class="muted">위에서 보낼 카드를 선택해 코드를 생성하고 친구에게 보내거나, 친구에게 받은 코드를 아래에 붙여넣어 카드를 받으세요!</p>
+            <textarea id="tradeCodeIO" rows="2" placeholder="생성된 선물 코드 또는 받은 선물 코드를 입력하세요..."></textarea>
+            <div class="transfer-actions">
+              <button id="genGiftCodeBtn" class="btn-primary">🎁 선물 코드 생성 (카드 차감)</button>
+              <button id="claimGiftCodeBtn" class="btn-amber">📥 선물 코드 받기</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-panel">
+          <div class="shelf-head">
+            <h2>🏪 실시간 카드 거래소</h2>
+            <button id="refreshTradesBtn" class="btn-ghost btn-sm">🔄 새로고침</button>
+          </div>
+          <div id="tradeListBox" class="trade-list-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: DROP RATES & STATS -->
+    <section id="tab-rates" class="tab-panel">
+      <div class="rates-layout">
+        <div class="card-panel">
+          <h2>📊 카드팩 확률표 (100% 공개)</h2>
+          <p class="muted">팩당 5장 구성이며 5번째 카드는 Rare 이상이 보장됩니다. <strong>신화(Mythical)는 천장 없이</strong> 오직 `0.15%` (막장 `0.5%`) 확률로만 등장합니다.</p>
+          <div id="ratesTableContainer"></div>
+        </div>
+
+        <div class="card-panel">
+          <h2>🏆 내 가챠 기록 &amp; 인계 코드</h2>
+          <div id="playerStatsBox" class="stats-list"></div>
+
+          <div class="transfer-box">
+            <h4>🔑 데이터 인계 코드 (백업 / 불러오기)</h4>
+            <p class="muted">코드를 복사해 보관하거나 다른 브라우저에 붙여넣어 도감과 선반을 옮길 수 있습니다.</p>
+            <div class="transfer-actions">
+              <button id="exportCodeBtn" class="btn-primary">📋 인계 코드 복사</button>
+              <button id="importCodeBtn" class="btn-amber">📥 인계 코드 불러오기</button>
+            </div>
+            <textarea id="transferCodeInput" rows="3" placeholder="여기에 인계 코드가 표시되거나 불러올 코드를 붙여넣으세요..."></textarea>
+          </div>
+
+          <div class="danger-zone">
+            <button id="resetSaveBtn" class="btn-danger">🗑️ 저장 데이터 초기화</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Auth (Login / Register) Modal -->
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="authBackdrop"></div>
+    <div class="modal-content auth-modal-content">
+      <button id="closeAuthBtn" class="modal-close">✕</button>
+      <div class="auth-tabs">
+        <button id="authTabLogin" class="chip active">🔑 로그인</button>
+        <button id="authTabRegister" class="chip">✨ 회원가입</button>
+      </div>
+      <h2 id="authTitle">계정 로그인</h2>
+      <p id="authSubtitle" class="muted">로그인하면 친구 랭킹 등록과 실시간 카드 거래가 가능합니다.</p>
+      <form id="authForm" class="auth-form">
+        <div class="form-field">
+          <label>닉네임 (2~16자)</label>
+          <input id="authUsername" type="text" required minlength="2" maxlength="16" placeholder="예: 루피왕" />
+        </div>
+        <div class="form-field">
+          <label>비밀번호 (3자 이상)</label>
+          <input id="authPassword" type="password" required minlength="3" maxlength="40" placeholder="비밀번호 입력" />
+        </div>
+        <div id="authErrorMsg" class="auth-error hidden"></div>
+        <button id="authSubmitBtn" type="submit" class="btn-gold">로그인하기</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Card Detail Modal -->
+  <div id="detailModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-content">
+      <button id="closeModalBtn" class="modal-close">✕</button>
+      <div class="modal-body">
+        <div class="modal-card-preview" id="modalCardWrap">
+          <div class="holo-card-3d" id="modalHoloCard">
+            <img id="modalImg" src="" alt="" />
+            <div class="holo-rainbow"></div>
+            <div class="holo-glare"></div>
+          </div>
+        </div>
+        <div class="modal-info">
+          <div class="modal-badges">
+            <span id="modalRarityBadge" class="rarity-badge">Mythical</span>
+            <span id="modalCatBadge" class="cat-badge">열매</span>
+            <span id="modalSubBadge" class="sub-badge">Zoan</span>
+          </div>
+          <h2 id="modalTitle">Dragon Fruit</h2>
+          <p id="modalOwnedInfo" class="owned-info">보유 수량: 0장</p>
+          <div class="info-block">
+            <h4>📋 아이템 설명</h4>
+            <p id="modalDesc">-</p>
+          </div>
+          <div class="info-block">
+            <h4>✨ 원작 능력치 / 특징</h4>
+            <p id="modalStats">-</p>
+          </div>
+          <div class="info-block">
+            <h4>🎲 획득 경로 / 확률</h4>
+            <div id="modalDropRates" class="drop-rates-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shelf Card Picker Modal -->
+  <div id="shelfPickerModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="shelfPickerBackdrop"></div>
+    <div class="modal-content shelf-picker-content">
+      <button id="closeShelfPickerBtn" class="modal-close">✕</button>
+      <div class="shelf-picker-head">
+        <h3>🏆 진열장 슬롯 #<span id="shelfPickerSlotNum">1</span> 카드 선택</h3>
+        <div class="shelf-picker-actions">
+          <input id="shelfSearchInput" type="search" placeholder="보유 카드 검색..." />
+          <button id="clearShelfSlotBtn" class="btn-ghost">비우기</button>
+        </div>
+      </div>
+      <div id="shelfPickerGrid" class="shelf-picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="data/cards.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

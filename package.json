@@ -1,0 +1,12 @@
+{
+  "name": "king-legacy-gacha",
+  "version": "1.0.0",
+  "description": "Roblox King Legacy 184종 실사 카드팩 가챠 + 친구 랭킹 + 로그인 + 실시간 카드 거래",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
