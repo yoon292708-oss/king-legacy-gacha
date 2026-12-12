@@ -87,7 +87,7 @@
           </div>
         </div>
 
-        <!-- Phase 1: Drag-to-tear Foil Pack (with 3D Left-Click Side Peek) -->
+        <!-- Phase 1: Drag-to-tear Foil Pack -->
         <div id="sealedPackArea" class="sealed-area">
           <div class="pack-3d-stage">
             <div id="sealedPackCard" class="foil-pack drag-pack">
@@ -100,33 +100,29 @@
                   <div class="tear-guide-text">──▶ 끝까지 드래그해서 봉지 뜯기</div>
                   <div id="tearHandle" class="tear-handle" role="slider" aria-label="드래그해서 팩 뜯기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">✂️</div>
                 </div>
-                <div id="foilBody" class="foil-body" title="좌클릭을 누르고 있으면 카드팩 옆면을 볼 수 있습니다">
+                <div id="foilBody" class="foil-body">
                   <div class="foil-shine"></div>
                   <div id="foilBadge" class="foil-badge">ALL 184 · FREE</div>
                   <div class="foil-preview-thumbs" id="foilPreviewThumbs"></div>
                   <h3 id="foilPackTitle" class="foil-title">KING LEGACY</h3>
                   <p id="foilPackSub" class="foil-sub">5 CARDS PACK</p>
-                  <div class="foil-cta">🔍 좌클릭 꾹 눌러 옆면 보기 · ✂️ 위선 드래그로 뜯기</div>
+                  <div class="foil-cta">✂️ 위 절취선을 오른쪽으로 드래그!</div>
                 </div>
               </div>
-              <!-- 3D Right Side Edge of the Pack -->
-              <div id="foilSideEdge" class="foil-side-edge">
-                <div class="side-foil-header">SIDE</div>
-                <div id="sideCardSlivers" class="side-card-slivers"></div>
-                <div id="sideTierHint" class="side-tier-hint">NORMAL</div>
-              </div>
             </div>
-            <p class="peek-tip muted">💡 <strong>팁:</strong> 카드팩 그림 부분을 <strong>좌클릭으로 꾹 누르면</strong> 옆면이 돌아가며 전설 이상 카드 여부를 미리 엿볼 수 있습니다!</p>
           </div>
         </div>
 
-        <!-- Phase 2: Swipeable 5-Card Stack -->
+        <!-- Phase 2: Swipeable 3D 5-Card Stack (Left-Click Hold to Peek Side!) -->
         <div id="cardStackArea" class="card-stack-area hidden">
           <div class="stack-progress-bar">
             <span id="stackCounterBadge" class="stack-counter">1 / 5 번째 카드</span>
-            <span id="stackHintText" class="stack-hint">카드를 좌우로 드래그해서 넘기세요! ◀──▶</span>
+            <span id="stackHintText" class="stack-hint">🔍 좌클릭 꾹 눌러 옆면 확인 · ◀──▶ 좌우 드래그로 넘기기</span>
           </div>
-          <div id="cardStackPile" class="card-stack-pile"></div>
+          <div class="stack-3d-stage">
+            <div id="cardStackPile" class="card-stack-pile"></div>
+          </div>
+          <p class="peek-tip muted">💡 <strong>카드 뭉치 옆면 팁:</strong> 카드를 <strong>좌클릭으로 꾹 누르면</strong> 옆면이 돌아갑니다! <span style="color:#fbbf24">전설(금빛)</span> · <span style="color:#22d3ee">한정(시안)</span> · <span style="color:#f472b6">신화(무지개)</span> 테두리가 빛납니다!</p>
         </div>
 
         <!-- Revealed Cards Tray / Final Summary -->

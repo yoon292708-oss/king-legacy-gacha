@@ -585,10 +585,6 @@
   const packTearTrack = document.getElementById('packTearTrack');
   const tearHandle = document.getElementById('tearHandle');
   const tearSeamGlow = document.getElementById('tearSeamGlow');
-  const foilBody = document.getElementById('foilBody');
-  const foilSideEdge = document.getElementById('foilSideEdge');
-  const sideCardSlivers = document.getElementById('sideCardSlivers');
-  const sideTierHint = document.getElementById('sideTierHint');
   const cardStackArea = document.getElementById('cardStackArea');
   const cardStackPile = document.getElementById('cardStackPile');
   const dealtCardsArea = document.getElementById('dealtCardsArea');
@@ -604,20 +600,7 @@
     tearSeamGlow.style.width = '0%';
     foilTopCap.classList.remove('torn-off');
     foilTopCap.style.transform = '';
-    sealedPackCard.classList.remove('ripping', 'peeking-side');
-  }
-
-  function setupPackSideEdge() {
-    const pulls = activeSession.pulls;
-    const highestOrder = Math.max(...pulls.map(p => RARITIES[p.card.rarity].order));
-    let sideTier = 'Normal';
-    if (highestOrder >= 7) sideTier = 'Mythical';
-    else if (highestOrder === 6) sideTier = 'Limited';
-    else if (highestOrder === 5) sideTier = 'Legendary';
-
-    foilSideEdge.className = `foil-side-edge ${sideTier !== 'Normal' ? 'tier-' + sideTier : ''}`;
-    sideTierHint.textContent = sideTier.toUpperCase();
-    sideCardSlivers.innerHTML = pulls.map(p => `<span class="card-sliver s-${esc(p.card.rarity)}"></span>`).join('');
+    sealedPackCard.classList.remove('ripping');
   }
 
   function enterPackStage() {
@@ -627,10 +610,9 @@
     packStageView.classList.remove('hidden');
 
     document.getElementById('stagePackName').textContent = pack.name;
-    document.getElementById('stagePackInfo').textContent = '🔍 좌클릭 꾹 눌러 옆면 확인 · ✂️ 절취선 드래그로 뜯기!';
+    document.getElementById('stagePackInfo').textContent = '✂️ 절취선을 오른쪽 끝까지 드래그해서 카드 봉지를 뜯으세요!';
 
     resetTearUI();
-    setupPackSideEdge();
     sealedPackArea.classList.remove('hidden');
     cardStackArea.classList.add('hidden');
     cardStackPile.innerHTML = '';
@@ -646,18 +628,7 @@
     document.getElementById('foilPreviewThumbs').innerHTML = thumbs.map(t => `<img src="${esc(t.image)}" alt="" />`).join('');
   }
 
-  // Left-click hold on pack body to peek 3D side edge
-  foilBody.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !activeSession || activeSession.ripped) return;
-    sealedPackCard.classList.add('peeking-side');
-    foilBody.setPointerCapture(e.pointerId);
-    playSfx('flip');
-  });
-  function stopPeekingSide() {
-    sealedPackCard.classList.remove('peeking-side');
-  }
-  foilBody.addEventListener('pointerup', stopPeekingSide);
-  foilBody.addEventListener('pointercancel', stopPeekingSide);
+  // Drag-to-tear along the foil top track (touch + mouse pointer events)
 
   function updateTearProgress(clientX) {
     const rect = packTearTrack.getBoundingClientRect();
@@ -736,27 +707,30 @@
       ? `🔥 마지막 ${idx + 1} / ${pulls.length} 번째 카드! (고등급 확률 UP!)`
       : `${idx + 1} / ${pulls.length} 번째 카드`;
     document.getElementById('stackHintText').textContent = isLastCard
-      ? '마지막 카드를 좌우로 드래그해 결과를 확정하세요! ◀──▶'
-      : '카드를 좌우로 드래그해서 넘기세요! ◀──▶';
+      ? '🔍 좌클릭 꾹 눌러 옆면 확인 · 마지막 카드를 좌우로 드래그! ◀──▶'
+      : '🔍 좌클릭 꾹 눌러 옆면 확인 · 좌우로 드래그해 넘기기! ◀──▶';
 
+    cardStackPile.classList.remove('peeking-stack');
     cardStackPile.innerHTML = '';
-    // Render from bottom (pulls.length - 1) up to top (idx)
-    const visibleEnd = Math.min(pulls.length - 1, idx + 3);
-    for (let i = visibleEnd; i >= idx; i--) {
+    // Render all remaining cards from bottom (pulls.length - 1) up to top (idx) so 3D stack edges match card count
+    for (let i = pulls.length - 1; i >= idx; i--) {
       const p = pulls[i];
       const depth = i - idx;
       const isTop = depth === 0;
       const rInfo = RARITIES[p.card.rarity];
       const catInfo = DATA.categories[p.card.category];
+      const isHighRarity = ['Legendary', 'Limited', 'Mythical'].includes(p.card.rarity);
+      const edgeClass = isHighRarity ? `edge-${esc(p.card.rarity)}` : '';
 
       const cardEl = document.createElement('div');
       cardEl.className = `stack-card r-border-${esc(p.card.rarity)} ${isTop ? 'is-top' : ''} ${isTop && isLastCard ? 'last-card-special' : ''}`;
       if (!isTop) {
-        cardEl.style.transform = `translateY(${depth * 8}px) scale(${1 - depth * 0.04})`;
-        cardEl.style.filter = 'brightness(0.75)';
+        cardEl.style.transform = `translateY(${depth * 6}px) translateZ(${-depth * 14}px) scale(${1 - depth * 0.03})`;
+        cardEl.style.filter = 'brightness(0.85)';
       }
 
       cardEl.innerHTML = `
+        <div class="stack-card-edge ${edgeClass}"></div>
         <div class="swipe-dir-badge left">◀ 넘기기</div>
         <div class="swipe-dir-badge right">넘기기 ▶</div>
         <div class="card-front-top">
@@ -821,12 +795,17 @@
       startX = e.clientX;
       curDx = 0;
       cardEl.classList.add('dragging');
+      if (e.button === 0 || e.pointerType !== 'mouse') {
+        cardStackPile.classList.add('peeking-stack');
+      }
       cardEl.setPointerCapture(e.pointerId);
     });
 
     cardEl.addEventListener('pointermove', (e) => {
       if (!dragging) return;
       curDx = e.clientX - startX;
+      if (Math.abs(curDx) < 14) return;
+      cardStackPile.classList.remove('peeking-stack');
       cardEl.style.transform = `translateX(${curDx}px) rotate(${curDx * 0.06}deg)`;
       leftBadge.style.opacity = curDx < -25 ? String(Math.min(1, (-curDx - 25) / 50)) : '0';
       rightBadge.style.opacity = curDx > 25 ? String(Math.min(1, (curDx - 25) / 50)) : '0';
@@ -836,6 +815,7 @@
       if (!dragging) return;
       dragging = false;
       cardEl.classList.remove('dragging');
+      cardStackPile.classList.remove('peeking-stack');
       leftBadge.style.opacity = '0';
       rightBadge.style.opacity = '0';
 

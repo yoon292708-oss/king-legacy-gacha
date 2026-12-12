@@ -1313,3 +1313,53 @@ body.shake { animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97); }
   writing-mode: vertical-rl; font-size: 9px; font-weight: 900; letter-spacing: 1px;
   color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.9);
 }
+
+
+/* ==================== 3D CARD STACK PEEK (LEFT-CLICK HOLD) ==================== */
+.stack-3d-stage {
+  perspective: 1100px;
+  padding: 8px 0;
+}
+.card-stack-pile {
+  transform-style: preserve-3d;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.card-stack-pile.peeking-stack {
+  transform: rotateY(-64deg) rotateX(6deg) translateX(-14px);
+}
+.stack-card {
+  transform-style: preserve-3d;
+}
+.stack-card-edge {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: -7px;
+  width: 12px;
+  border-radius: 3px;
+  transform: rotateY(90deg);
+  background: linear-gradient(180deg, #94a3b8, #cbd5e1 50%, #64748b);
+  border: 1px solid rgba(255,255,255,0.35);
+  box-shadow: inset 0 0 4px rgba(0,0,0,0.45);
+  pointer-events: none;
+}
+.stack-card-edge.edge-Legendary {
+  width: 14px; right: -8px;
+  background: linear-gradient(180deg, #fef08a, #f59e0b 40%, #b45309 65%, #fbbf24);
+  border-color: #fde68a;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.95), 0 0 6px #fef08a;
+}
+.stack-card-edge.edge-Limited {
+  width: 14px; right: -8px;
+  background: linear-gradient(180deg, #cffafe, #06b6d4 40%, #0e7490 65%, #22d3ee);
+  border-color: #67e8f9;
+  box-shadow: 0 0 20px rgba(34, 211, 238, 0.95), 0 0 8px #67e8f9;
+}
+.stack-card-edge.edge-Mythical {
+  width: 16px; right: -9px;
+  background: linear-gradient(180deg, #f472b6, #fbbf24, #22d3ee, #a855f7, #f472b6);
+  background-size: 100% 240%;
+  animation: prismShimmer 1.1s linear infinite;
+  border-color: #fbcfe8;
+  box-shadow: 0 0 26px rgba(236, 72, 153, 0.98), 0 0 14px rgba(251, 191, 36, 0.9);
+}
