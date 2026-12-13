@@ -18,23 +18,130 @@ const GACHA_DATA = sandbox.KING_GACHA_DATA;
 const CARD_MAP = new Map(GACHA_DATA.cards.map(c => [c.id, c]));
 const RARITIES = GACHA_DATA.rarities;
 
-function loadDb() {
+function emptyDb() {
+  return { users: {}, tokens: {}, trades: [] };
+}
+
+function normalizeDb(raw) {
+  return {
+    users: raw && typeof raw.users === 'object' && raw.users ? raw.users : {},
+    tokens: raw && typeof raw.tokens === 'object' && raw.tokens ? raw.tokens : {},
+    trades: Array.isArray(raw?.trades) ? raw.trades : []
+  };
+}
+
+function loadLocalDb() {
   try {
-    const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    return {
-      users: raw.users || {},
-      tokens: raw.tokens || {},
-      trades: Array.isArray(raw.trades) ? raw.trades : []
-    };
+    return normalizeDb(JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
   } catch {
-    return { users: {}, tokens: {}, trades: [] };
+    return emptyDb();
   }
 }
 
-const db = loadDb();
+const UPSTASH_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
+const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const UPSTASH_KEY = process.env.UPSTASH_DB_KEY || 'king_legacy_gacha_db_v1';
+const GH_GIST_ID = process.env.GH_GIST_ID || '';
+const GH_GIST_TOKEN = process.env.GH_GIST_TOKEN || '';
+const PERSIST_MODE = (UPSTASH_URL && UPSTASH_TOKEN)
+  ? 'upstash'
+  : (GH_GIST_ID && GH_GIST_TOKEN ? 'gist' : 'ephemeral-file');
+
+let db = loadLocalDb();
+let remoteSaveTimer = null;
+
+async function initDb() {
+  try {
+    if (PERSIST_MODE === 'upstash') {
+      const res = await fetch(`${UPSTASH_URL}/get/${encodeURIComponent(UPSTASH_KEY)}`, {
+        headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` }
+      });
+      if (res.ok) {
+        const j = await res.json();
+        if (j && j.result) {
+          db = normalizeDb(JSON.parse(j.result));
+          fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
+        }
+      }
+    } else if (PERSIST_MODE === 'gist') {
+      const res = await fetch(`https://api.github.com/gists/${GH_GIST_ID}`, {
+        headers: {
+          Authorization: `Bearer ${GH_GIST_TOKEN}`,
+          'User-Agent': 'king-legacy-gacha-server',
+          Accept: 'application/vnd.github+json'
+        }
+      });
+      if (res.ok) {
+        const j = await res.json();
+        const raw = j?.files?.['gacha_db.json']?.content;
+        if (raw) {
+          db = normalizeDb(JSON.parse(raw));
+          fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[King Legacy Gacha] Remote DB load fallback to local:', err.message);
+  }
+}
+
+function flushRemoteDb() {
+  if (PERSIST_MODE === 'upstash') {
+    fetch(`${UPSTASH_URL}/set/${encodeURIComponent(UPSTASH_KEY)}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${UPSTASH_TOKEN}`,
+        'Content-Type': 'text/plain; charset=utf-8'
+      },
+      body: JSON.stringify(db)
+    }).catch(err => console.warn('[Upstash save warn]', err.message));
+  } else if (PERSIST_MODE === 'gist') {
+    fetch(`https://api.github.com/gists/${GH_GIST_ID}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${GH_GIST_TOKEN}`,
+        'User-Agent': 'king-legacy-gacha-server',
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ files: { 'gacha_db.json': { content: JSON.stringify(db) } } })
+    }).catch(err => console.warn('[Gist save warn]', err.message));
+  }
+}
 
 function saveDb() {
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
+  if (PERSIST_MODE !== 'ephemeral-file') {
+    clearTimeout(remoteSaveTimer);
+    remoteSaveTimer = setTimeout(flushRemoteDb, 400);
+  }
+}
+
+function userPublicPayload(user) {
+  return {
+    username: user.username,
+    inventory: user.inventory,
+    shelf: user.shelf,
+    pityLegend: user.pityLegend || 0,
+    stats: user.stats
+  };
+}
+
+function userRestoreProof(user) {
+  return {
+    username: user.username,
+    salt: user.salt,
+    pwHash: user.pwHash
+  };
+}
+
+function safeEqualHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+  } catch {
+    return false;
+  }
 }
 
 function hashPassword(pw, salt) {
@@ -178,7 +285,7 @@ const server = http.createServer(async (req, res) => {
   const pathname = urlObj.pathname;
 
   if (pathname === '/healthz' || pathname === '/api/health') {
-    return sendJson(res, 200, { ok: true, users: Object.keys(db.users).length });
+    return sendJson(res, 200, { ok: true, users: Object.keys(db.users).length, persistMode: PERSIST_MODE });
   }
 
   // ==================== API ROUTES ====================
@@ -227,13 +334,8 @@ const server = http.createServer(async (req, res) => {
         saveDb();
         return sendJson(res, 200, {
           token,
-          user: {
-            username: user.username,
-            inventory: user.inventory,
-            shelf: user.shelf,
-            pityLegend: user.pityLegend,
-            stats: user.stats
-          }
+          user: userPublicPayload(user),
+          restoreProof: userRestoreProof(user)
         });
       }
 
@@ -243,7 +345,7 @@ const server = http.createServer(async (req, res) => {
         const password = String(body.password || '');
         const key = username.toLowerCase();
         const user = db.users[key];
-        if (!user || hashPassword(password, user.salt) !== user.pwHash) {
+        if (!user || !safeEqualHex(hashPassword(password, user.salt), user.pwHash)) {
           return sendJson(res, 401, { error: '닉네임 또는 비밀번호가 올바르지 않습니다.' });
         }
         const token = crypto.randomBytes(24).toString('hex');
@@ -251,13 +353,8 @@ const server = http.createServer(async (req, res) => {
         saveDb();
         return sendJson(res, 200, {
           token,
-          user: {
-            username: user.username,
-            inventory: user.inventory,
-            shelf: user.shelf,
-            pityLegend: user.pityLegend || 0,
-            stats: user.stats
-          }
+          user: userPublicPayload(user),
+          restoreProof: userRestoreProof(user)
         });
       }
 
@@ -265,13 +362,62 @@ const server = http.createServer(async (req, res) => {
         const user = getAuthUser(req);
         if (!user) return sendJson(res, 401, { error: '로그인이 필요합니다.' });
         return sendJson(res, 200, {
-          user: {
-            username: user.username,
-            inventory: user.inventory,
-            shelf: user.shelf,
-            pityLegend: user.pityLegend || 0,
-            stats: user.stats
-          }
+          user: userPublicPayload(user),
+          restoreProof: userRestoreProof(user)
+        });
+      }
+
+      if (pathname === '/api/restore' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const username = String(body.username || '').trim();
+        const salt = String(body.salt || '');
+        const pwHash = String(body.pwHash || '');
+        if (!/^[a-zA-Z0-9가-힣_-]{2,16}$/.test(username)) {
+          return sendJson(res, 400, { error: '잘못된 복구 닉네임입니다.' });
+        }
+        if (!/^[a-f0-9]{32}$/.test(salt) || !/^[a-f0-9]{64}$/.test(pwHash)) {
+          return sendJson(res, 400, { error: '유효하지 않은 복구 인증 정보입니다.' });
+        }
+        const key = username.toLowerCase();
+        let restored = false;
+        let user = db.users[key];
+
+        if (!user) {
+          const inv = sanitizeInventory(body.save?.inventory);
+          const shelf = sanitizeShelf(body.save?.shelf, inv);
+          user = {
+            key,
+            username,
+            salt,
+            pwHash,
+            inventory: inv,
+            shelf,
+            pityLegend: Math.max(0, Math.min(15, Number(body.save?.pityLegend) || 0)),
+            stats: {
+              packsOpened: Number(body.save?.stats?.packsOpened) || 0,
+              cardsPulled: Number(body.save?.stats?.cardsPulled) || 0,
+              mythicalsPulled: Number(body.save?.stats?.mythicalsPulled) || 0,
+              limitedsPulled: Number(body.save?.stats?.limitedsPulled) || 0,
+              legendariesPulled: Number(body.save?.stats?.legendariesPulled) || 0,
+              bestPullId: CARD_MAP.has(body.save?.stats?.bestPullId) ? body.save.stats.bestPullId : null
+            },
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          };
+          db.users[key] = user;
+          restored = true;
+        } else if (!safeEqualHex(user.salt, salt) || !safeEqualHex(user.pwHash, pwHash)) {
+          return sendJson(res, 409, { error: '계정 복구 인증이 일치하지 않습니다.' });
+        }
+
+        const token = crypto.randomBytes(24).toString('hex');
+        db.tokens[token] = key;
+        saveDb();
+        return sendJson(res, 200, {
+          token,
+          restored,
+          user: userPublicPayload(user),
+          restoreProof: userRestoreProof(user)
         });
       }
 
@@ -426,6 +572,8 @@ const server = http.createServer(async (req, res) => {
   return serveStatic(req, res, pathname);
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[King Legacy Gacha Server] Listening on http://127.0.0.1:${PORT}`);
+initDb().then(() => {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`[King Legacy Gacha Server] Listening on http://127.0.0.1:${PORT} (persist: ${PERSIST_MODE})`);
+  });
 });

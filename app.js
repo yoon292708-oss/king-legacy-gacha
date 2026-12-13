@@ -7,6 +7,7 @@
 
   const SAVE_KEY = 'king_legacy_gacha_save_v8';
   const TOKEN_KEY = 'king_legacy_gacha_token_v1';
+  const RESTORE_KEY = 'king_legacy_cloud_restore_v1';
   const LOCAL_ACCOUNTS_KEY = 'king_legacy_gacha_local_accounts_v1';
   const LOCAL_TRADES_KEY = 'king_legacy_gacha_local_trades_v1';
   const FRIEND_RANKS_KEY = 'king_legacy_gacha_friend_ranks_v1';
@@ -60,8 +61,32 @@
     }
   }
 
-  function saveState() {
+  function saveRestoreBackup(restoreProof) {
+    if (!restoreProof || !restoreProof.username || !restoreProof.salt || !restoreProof.pwHash) return;
+    localStorage.setItem(RESTORE_KEY, JSON.stringify({
+      username: restoreProof.username,
+      salt: restoreProof.salt,
+      pwHash: restoreProof.pwHash,
+      save: state,
+      updatedAt: Date.now()
+    }));
+  }
+
+  function updateRestoreSnapshotSave() {
+    const existing = loadJson(RESTORE_KEY, null);
+    if (!existing || !existing.username) return;
+    existing.save = state;
+    existing.updatedAt = Date.now();
+    localStorage.setItem(RESTORE_KEY, JSON.stringify(existing));
+  }
+
+  function persistLocalSaveOnly() {
     localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    updateRestoreSnapshotSave();
+  }
+
+  function saveState() {
+    persistLocalSaveOnly();
     // Also persist to local multi-account DB if logged in locally
     if (!serverOnline && currentUser) {
       const accs = loadJson(LOCAL_ACCOUNTS_KEY, {});
@@ -131,14 +156,62 @@
   }
 
   let syncTimer = null;
+  let restoreInFlight = null;
+
+  async function tryAutoRestoreAccount() {
+    if (!serverOnline) return false;
+    const backup = loadJson(RESTORE_KEY, null);
+    if (!backup || !backup.username || !backup.salt || !backup.pwHash) return false;
+    if (restoreInFlight) return restoreInFlight;
+
+    restoreInFlight = (async () => {
+      try {
+        const useLiveState = Object.keys(state?.inventory || {}).length > 0 || (state?.stats?.packsOpened || 0) >= (backup.save?.stats?.packsOpened || 0);
+        const saveToSend = useLiveState ? state : (backup.save || state);
+        const data = await apiFetch('/api/restore', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: backup.username,
+            salt: backup.salt,
+            pwHash: backup.pwHash,
+            save: saveToSend
+          })
+        });
+        authToken = data.token;
+        localStorage.setItem(TOKEN_KEY, authToken);
+        applyLoggedInUser(data.user, data.restoreProof);
+        if (data.restored) {
+          showToast(`♻️ [${data.user.username}] 계정과 도감이 자동 복구되었습니다!`);
+        }
+        return true;
+      } catch {
+        return false;
+      } finally {
+        restoreInFlight = null;
+      }
+    })();
+
+    return restoreInFlight;
+  }
+
   function syncToServer() {
     if (!serverOnline || !authToken) return;
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
-      apiFetch('/api/sync', {
-        method: 'POST',
-        body: JSON.stringify(state)
-      }).catch(() => {});
+    syncTimer = setTimeout(async () => {
+      try {
+        await apiFetch('/api/sync', {
+          method: 'POST',
+          body: JSON.stringify(state)
+        });
+      } catch {
+        const ok = await tryAutoRestoreAccount();
+        if (ok && authToken) {
+          apiFetch('/api/sync', {
+            method: 'POST',
+            body: JSON.stringify(state)
+          }).catch(() => {});
+        }
+      }
     }, 250);
   }
 
@@ -161,11 +234,16 @@
       if (authToken) {
         try {
           const data = await apiFetch('/api/me');
-          applyLoggedInUser(data.user);
+          applyLoggedInUser(data.user, data.restoreProof);
         } catch {
-          authToken = '';
-          localStorage.removeItem(TOKEN_KEY);
+          const restored = await tryAutoRestoreAccount();
+          if (!restored) {
+            authToken = '';
+            localStorage.removeItem(TOKEN_KEY);
+          }
         }
+      } else if (loadJson(RESTORE_KEY, null)) {
+        await tryAutoRestoreAccount();
       }
     } else {
       badge.textContent = '📁 로컬/정적';
@@ -185,7 +263,7 @@
     updateTopHud();
   }
 
-  function applyLoggedInUser(user) {
+  function applyLoggedInUser(user, restoreProof = null) {
     currentUser = { username: user.username };
     state = {
       ...defaultState(),
@@ -195,6 +273,8 @@
       stats: { ...defaultState().stats, ...(user.stats || {}) }
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    if (restoreProof) saveRestoreBackup(restoreProof);
+    else updateRestoreSnapshotSave();
     updateAuthHud();
     updateTopHud();
   }
@@ -245,7 +325,7 @@
         const data = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) });
         authToken = data.token;
         localStorage.setItem(TOKEN_KEY, authToken);
-        applyLoggedInUser(data.user);
+        applyLoggedInUser(data.user, data.restoreProof);
         authModal.classList.add('hidden');
         showToast(`👋 ${data.user.username}님 환영합니다!`);
       } else {
@@ -284,6 +364,7 @@
     authToken = '';
     currentUser = null;
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(RESTORE_KEY);
     localStorage.removeItem('king_legacy_local_current_user');
     state = defaultState();
     localStorage.setItem(SAVE_KEY, JSON.stringify(state));
@@ -1141,7 +1222,7 @@
         });
         state.inventory = data.inventory;
         state.shelf = data.shelf;
-        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        persistLocalSaveOnly();
       } else {
         const accs = loadJson(LOCAL_ACCOUNTS_KEY, {});
         if (targetUsername && !accs[targetUsername.toLowerCase()]) {
@@ -1183,7 +1264,7 @@
         });
         state.inventory = data.inventory;
         state.shelf = data.shelf;
-        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        persistLocalSaveOnly();
         const received = CARD_MAP.get(data.receivedCardId);
         showToast(`🤝 거래 완료! [${received.name}] 카드를 획득했습니다!`);
       } else {
@@ -1226,7 +1307,7 @@
         });
         state.inventory = data.inventory;
         state.shelf = data.shelf;
-        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        persistLocalSaveOnly();
       } else {
         const trades = loadJson(LOCAL_TRADES_KEY, []);
         const tr = trades.find(t => t.id === tradeId && t.status === 'open');
