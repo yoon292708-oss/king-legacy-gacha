@@ -550,10 +550,22 @@
       cardEl.className = 'pack-card';
       cardEl.innerHTML = `
         <div class="pack-visual" style="border-color:${pack.color}55">
+          <div class="shop-visual-rays"></div>
           <span class="pack-badge" style="background:${pack.color}">${esc(pack.badge)}</span>
           <span class="pack-cost-pill">✨ 무료 무제한</span>
-          <div class="pack-thumbs">
-            ${thumbs.map(t => `<img src="${esc(t.image)}" alt="${esc(t.name)}" loading="lazy" />`).join('')}
+          <div class="mini-foil-pack">
+            <div class="mini-foil-crimp top"></div>
+            <div class="mini-foil-seam"></div>
+            <div class="mini-foil-body">
+              <div class="mini-foil-shine"></div>
+              <div class="mini-foil-crown">👑</div>
+              <div class="pack-thumbs">
+                ${thumbs.map(t => `<div class="mini-thumb-card"><img src="${esc(t.image)}" alt="${esc(t.name)}" loading="lazy" /></div>`).join('')}
+              </div>
+              <div class="mini-foil-label">KING LEGACY</div>
+              <div class="mini-foil-sub">BOOSTER · 5 CARDS</div>
+            </div>
+            <div class="mini-foil-crimp bottom"></div>
           </div>
         </div>
         <div class="pack-meta">
@@ -625,7 +637,9 @@
     document.getElementById('foilPackTitle').textContent = pack.name;
     document.getElementById('foilPackSub').textContent = `${activeSession.pulls.length} CARDS INSIDE`;
     const thumbs = getPreviewThumbs();
-    document.getElementById('foilPreviewThumbs').innerHTML = thumbs.map(t => `<img src="${esc(t.image)}" alt="" />`).join('');
+    document.getElementById('foilPreviewThumbs').innerHTML = thumbs
+      .map(t => `<div class="foil-mini-card"><img src="${esc(t.image)}" alt="${esc(t.name)}" /></div>`)
+      .join('');
   }
 
   // Drag-to-tear along the foil top track (touch + mouse pointer events)
